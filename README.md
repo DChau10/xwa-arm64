@@ -1,10 +1,24 @@
-# xwa-arm64
+<div align="center">
+  <img src="docs/images/logo.png" alt="xwa-arm64 logo" width="128" height="128" />
+  <h1>xwa-arm64</h1>
+  <p><strong>Xbox Wireless Adapter driver &amp; desktop companion for Windows on ARM64</strong></p>
+</div>
 
-**xwa-arm64** is an open-source, user-mode Windows driver and background service for the official **Microsoft Xbox Wireless USB Adapter** (both the Model 1713 original bulky adapter and Model 1790 slim adapter).
+**xwa-arm64** is an open-source, user-mode Windows driver, system tray companion, and Settings app for the official **Microsoft Xbox Wireless USB Adapter** (both the Model 1713 original bulky adapter and Model 1790 slim adapter).
 
 It enables the Xbox Wireless Adapter to work seamlessly on **Windows on ARM64** (including Snapdragon X Elite, Snapdragon X Plus, Surface Pro, and Copilot+ PCs) using native Windows APIs and Microsoft's in-box WinUSB driver.
 
 Derived from the Linux driver [`xow`](https://github.com/medusalix/xow) by Severin von Wnuck (Medusalix).
+
+---
+
+## Screenshots
+
+`xwa-arm64` runs quietly in the Windows system tray and includes a native Settings window for adapter status, controller pairing, startup integration, and Xbox Series X|S Share button customization.
+
+| General | Share Button | Custom Keystrokes |
+| :---: | :---: | :---: |
+| ![General settings tab](docs/images/settings-general.png) | ![Share Button settings tab](docs/images/settings-share-button.png) | ![Custom Keystrokes settings tab](docs/images/settings-custom-keystrokes.png) |
 
 ---
 
