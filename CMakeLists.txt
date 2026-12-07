@@ -84,13 +84,17 @@ FetchContent_Declare(
 )
 FetchContent_GetProperties(libusb)
 if(NOT libusb_POPULATED)
-    # libusb is compiled as a project-owned static library (see LIBUSB_SRC
-    # below), so we only need its sources: FetchContent_MakeAvailable would
-    # add_subdirectory() libusb and clash with our own libusb target.
-    # CMP0169 OLD keeps the source-only FetchContent_Populate call and
-    # silences its deprecation warning.
+    # libusb is compiled as a project-owned static library from its sources
+    # (see LIBUSB_SRC below), so we only need the fetched tree and must keep
+    # it out of our build graph: FetchContent_Populate fetches sources only.
+    # CMP0169 (new in CMake 3.30) deprecates FetchContent_Populate; setting
+    # it OLD silences that warning. The if(POLICY) guard is required because
+    # cmake_policy(SET <unknown>) is a fatal error on CMake < 3.30, which
+    # would break configuration despite the 3.16 minimum declared above.
     cmake_policy(PUSH)
-    cmake_policy(SET CMP0169 OLD)
+    if(POLICY CMP0169)
+        cmake_policy(SET CMP0169 OLD)
+    endif()
     FetchContent_Populate(libusb)
     cmake_policy(POP)
 endif()
