@@ -22,6 +22,7 @@
 
 #include <chrono>
 #include <fstream>
+#include <thread>
 
 #define BITS_PER_LONG (sizeof(long) * 8)
 #define BIT(nr) (1UL << (nr))
@@ -2152,6 +2153,10 @@ bool Mt76::pollTimeout(std::function<bool()> condition)
         {
             return false;
         }
+
+        // Yield the core: without this the loop spins a full core while
+        // waiting for the firmware/hardware to clear a status bit.
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
     return true;
