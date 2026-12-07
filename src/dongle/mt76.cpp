@@ -1126,8 +1126,8 @@ bool Mt76::sendClientPacket(
     // Frames and data must be 32-bit aligned
     uint32_t length = sizeof(txWi) + sizeof(wlanFrame) + sizeof(qosFrame);
     uint32_t wcidData = __builtin_bswap32(wcid - 1);
-    uint8_t framePadding = Bytes::padding<uint32_t>(length);
-    uint8_t dataPadding = Bytes::padding<uint32_t>(packet.size());
+    uint8_t framePadding = static_cast<uint8_t>(Bytes::padding<uint32_t>(length));
+    uint8_t dataPadding = static_cast<uint8_t>(Bytes::padding<uint32_t>(packet.size()));
 
     Bytes out;
 
@@ -1181,8 +1181,8 @@ bool Mt76::sendWlanPacket(const Bytes &data)
 
     // Values must be 32-bit aligned
     // 32 zero-bits mark the end
-    uint32_t length = data.size();
-    uint8_t padding = Bytes::padding<uint32_t>(length);
+    uint32_t length = static_cast<uint32_t>(data.size());
+    uint8_t padding = static_cast<uint8_t>(Bytes::padding<uint32_t>(length));
 
     TxInfoPacket info = {};
 
@@ -1620,11 +1620,13 @@ bool Mt76::loadFirmwarePart(
     // Send firmware in chunks
     for (Bytes::Iterator chunk = start; chunk < end; chunk += MT_FW_CHUNK_SIZE)
     {
-        uint32_t address = offset + chunk - start;
-        uint32_t remaining = end - chunk;
-        uint16_t length = remaining > MT_FW_CHUNK_SIZE
-            ? MT_FW_CHUNK_SIZE
-            : remaining;
+        uint32_t address = static_cast<uint32_t>(offset + chunk - start);
+        uint32_t remaining = static_cast<uint32_t>(end - chunk);
+        uint16_t length = static_cast<uint16_t>(
+            remaining > MT_FW_CHUNK_SIZE
+                ? MT_FW_CHUNK_SIZE
+                : remaining
+        );
 
         TxInfoCommand info = {};
 
@@ -2069,8 +2071,8 @@ bool Mt76::sendCommand(McuCommand command, const Bytes &data)
 
     // Values must be 32-bit aligned
     // 32 zero-bits mark the end
-    uint32_t length = data.size();
-    uint8_t padding = Bytes::padding<uint32_t>(length);
+    uint32_t length = static_cast<uint32_t>(data.size());
+    uint8_t padding = static_cast<uint8_t>(Bytes::padding<uint32_t>(length));
 
     // We ignore responses, sequence number is always zero
     TxInfoCommand info = {};
