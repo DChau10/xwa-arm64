@@ -31,7 +31,11 @@ message(STATUS "Configuring ViGEmClient...")
 FetchContent_Declare(
     ViGEmClient
     GIT_REPOSITORY https://github.com/nefarius/ViGEmClient.git
-    GIT_TAG        master
+    # Pinned to the latest stable release tag (matches ViGEmBus 1.22.x).
+    # A pinned tag keeps builds reproducible; 'master' would silently track
+    # whatever the upstream default branch happens to be.
+    GIT_TAG        v1.21.222.0
+    GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(ViGEmClient)
 
