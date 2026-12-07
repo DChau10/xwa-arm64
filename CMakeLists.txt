@@ -203,3 +203,57 @@ if(MSVC)
     target_compile_options(xwa-arm64 PRIVATE /W3 /utf-8 /permissive-)
     target_link_options(xwa-arm64 PRIVATE /ENTRY:mainCRTStartup)
 endif()
+
+# --- Unit tests -----------------------------------------------------------------
+# doctest is header-only: we consume its include path and compile the
+# implementation into our own test binary via DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN.
+option(XWA_BUILD_TESTS "Build the unit test suite" ON)
+
+if(XWA_BUILD_TESTS)
+    FetchContent_Declare(
+        doctest
+        GIT_REPOSITORY https://github.com/doctest/doctest.git
+        GIT_TAG        v2.5.3
+        GIT_SHALLOW    TRUE
+    )
+    # We only consume doctest's header; keep its optional static lib,
+    # tests and install rules out of our build.
+    set(DOCTEST_WITH_MAIN_IN_STATIC_LIB OFF CACHE BOOL "" FORCE)
+    set(DOCTEST_NO_INSTALL ON CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(doctest)
+
+    add_executable(xwa-tests
+        tests/test_main.cpp
+        tests/test_bytes.cpp
+        tests/test_buffer.cpp
+        tests/test_settings.cpp
+        tests/test_gip.cpp
+        src/controller/gip.cpp
+        src/ui/settings.cpp
+        src/utils/log.cpp
+    )
+
+    target_include_directories(xwa-tests PRIVATE
+        src
+    )
+    # SYSTEM: doctest is third-party; keep its warnings out of our build log.
+    target_include_directories(xwa-tests SYSTEM PRIVATE
+        ${doctest_SOURCE_DIR}
+    )
+
+    if(MSVC)
+        target_compile_options(xwa-tests PRIVATE /W3 /utf-8 /permissive-)
+    endif()
+
+    # Keep bin/ reserved for the shipping executable. The global
+    # CMAKE_RUNTIME_OUTPUT_DIRECTORY_* variables point at bin/, so set the
+    # config-specific overrides as well.
+    set_target_properties(xwa-tests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests"
+        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_BINARY_DIR}/tests"
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_CURRENT_BINARY_DIR}/tests"
+    )
+
+    enable_testing()
+    add_test(NAME unit COMMAND xwa-tests)
+endif()
