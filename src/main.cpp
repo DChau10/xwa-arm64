@@ -56,7 +56,6 @@ static void signalHandler(int signal)
 
 int main(int argc, char *argv[])
 {
-    bool requestPair = false;
     bool requestSettings = false;
     bool showConsole = false;
     bool showHelp = false;
@@ -67,10 +66,6 @@ int main(int argc, char *argv[])
         if (arg == "--console" || arg == "-c")
         {
             showConsole = true;
-        }
-        else if (arg == "--pair" || arg == "-p")
-        {
-            requestPair = true;
         }
         else if (arg == "--settings" || arg == "-s")
         {
@@ -118,7 +113,6 @@ int main(int argc, char *argv[])
                   << "Usage: xwa-arm64 [OPTIONS]\n\n"
                   << "Options:\n"
                   << "  -c, --console   Show real-time diagnostic console and log output\n"
-                  << "  -p, --pair      Enable wireless pairing mode on startup\n"
                   << "  -s, --settings  Open settings window on startup\n"
                   << "  -h, --help      Display this help message\n\n";
         return 0;
@@ -357,7 +351,6 @@ int main(int argc, char *argv[])
                 // Automatically enable pairing / reconnection window on acquire
                 Log::info("Enabling automatic controller connection window...");
                 dongle.setPairingStatus(true);
-                requestPair = false;
                 g_pairRequested = false;
 
                 Log::info("Dongle is active and listening for controllers.");

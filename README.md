@@ -151,7 +151,6 @@ xwa-arm64.exe [OPTIONS]
 Options:
   -c, --console   Show real-time diagnostic console and log output
   -s, --settings  Open settings window on startup
-  -p, --pair      Trigger wireless pairing mode on startup
   -h, --help      Display usage information
 ```
 
