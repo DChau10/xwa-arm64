@@ -1,0 +1,11 @@
+#pragma once
+
+// Generated from cmake/xwa_version.h.in by CMake -- do not edit.
+//
+// Single source of truth: project(VERSION ...) in CMakeLists.txt. When the
+// build happens exactly on a v* git tag (release builds in CI do), the tag
+// wins so the binary, the VERSIONINFO resource and the tray menu can never
+// drift from what was tagged.
+
+#define XWA_VERSION "@XWA_VERSION_FULL@"
+#define XWA_VERSION_W L"@XWA_VERSION_FULL@"

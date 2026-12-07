@@ -1,4 +1,5 @@
 #include "tray.h"
+#include "xwa_version.h"
 #include "settings.h"
 #include "../compat.h"
 #include "../utils/log.h"
@@ -524,7 +525,7 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             GetCursorPos(&pt);
 
             HMENU hMenu = CreatePopupMenu();
-            AppendMenuW(hMenu, MF_STRING | MF_DISABLED, IDM_HEADER, L"xwa-arm64 v1.0.0 (ARM64)");
+            AppendMenuW(hMenu, MF_STRING | MF_DISABLED, IDM_HEADER, L"xwa-arm64 v" XWA_VERSION_W L" (ARM64)");
 
             std::wstring statusStr;
             DriverUiState driverState;

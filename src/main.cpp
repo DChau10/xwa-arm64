@@ -1,4 +1,5 @@
 #include "compat.h"
+#include "xwa_version.h"
 #include "utils/log.h"
 #include "dongle/usb.h"
 #include "dongle/dongle.h"
@@ -20,8 +21,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #endif
-
-#define XWA_ARM64_VERSION "1.0.0"
 
 static std::atomic<bool> g_running{true};
 static std::atomic<Dongle*> g_currentDongle{nullptr};
@@ -114,7 +113,7 @@ int main(int argc, char *argv[])
     if (showHelp)
     {
         std::cout << "\n==================================================\n"
-                  << "  xwa-arm64 v" << XWA_ARM64_VERSION << " (Xbox Wireless Adapter for Windows ARM64)\n"
+                  << "  xwa-arm64 v" << XWA_VERSION << " (Xbox Wireless Adapter for Windows ARM64)\n"
                   << "==================================================\n"
                   << "Usage: xwa-arm64 [OPTIONS]\n\n"
                   << "Options:\n"
@@ -128,7 +127,7 @@ int main(int argc, char *argv[])
     if (showConsole)
     {
         Log::info("==================================================");
-        Log::info("  xwa-arm64 v%s (Xbox Wireless Adapter for Windows ARM64)", XWA_ARM64_VERSION);
+        Log::info("  xwa-arm64 v%s (Xbox Wireless Adapter for Windows ARM64)", XWA_VERSION);
         Log::info("  Derived from xow by Severin v. W. / Medusalix");
         Log::info("==================================================");
     }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(xwa-arm64 LANGUAGES C CXX)
+project(xwa-arm64 VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,6 +8,42 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose build type" FORCE)
 endif()
+
+# --- Versioning ---------------------------------------------------------------
+# Single source of truth for the version shown in the UI, console banner and
+# the Windows VERSIONINFO resource. When building exactly on a v* git tag (as
+# release builds in CI do), the tag wins so the binary can never drift from
+# what was tagged; otherwise the project(VERSION ...) declaration is used.
+set(XWA_VERSION "${PROJECT_VERSION}")
+set(XWA_VERSION_SUFFIX "")
+
+find_package(Git QUIET)
+if(GIT_FOUND)
+    execute_process(
+        COMMAND ${GIT_EXECUTABLE} describe --tags --exact-match --match v*
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE XWA_GIT_TAG
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+        RESULT_VARIABLE XWA_GIT_RESULT
+    )
+
+    if(XWA_GIT_RESULT EQUAL 0
+       AND XWA_GIT_TAG MATCHES "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)(-(.+))?$")
+        set(XWA_VERSION "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+        set(XWA_VERSION_SUFFIX "${CMAKE_MATCH_4}")
+    endif()
+endif()
+
+string(REGEX REPLACE "^([0-9]+)\\.([0-9]+)\\.([0-9]+).*" "\\1" XWA_VERSION_MAJOR "${XWA_VERSION}")
+string(REGEX REPLACE "^([0-9]+)\\.([0-9]+)\\.([0-9]+).*" "\\2" XWA_VERSION_MINOR "${XWA_VERSION}")
+string(REGEX REPLACE "^([0-9]+)\\.([0-9]+)\\.([0-9]+).*" "\\3" XWA_VERSION_PATCH "${XWA_VERSION}")
+set(XWA_VERSION_FULL "${XWA_VERSION}${XWA_VERSION_SUFFIX}")
+
+set(XWA_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+configure_file(cmake/xwa_version.h.in "${XWA_GENERATED_DIR}/xwa_version.h" @ONLY)
+configure_file(cmake/version.rc.in "${XWA_GENERATED_DIR}/xwa-arm64-version.rc" @ONLY)
+message(STATUS "xwa-arm64 version: ${XWA_VERSION_FULL}")
 
 # Place output binary in bin/
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/bin")
@@ -116,11 +152,13 @@ set(SOURCES
     ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp
     res/xwa-arm64.rc
+    ${XWA_GENERATED_DIR}/xwa-arm64-version.rc
 )
 
 add_executable(xwa-arm64 ${SOURCES})
 
 target_include_directories(xwa-arm64 PRIVATE
+    ${XWA_GENERATED_DIR}
     src
     ${vigemclient_SOURCE_DIR}/include
     ${libusb_SOURCE_DIR}/libusb
