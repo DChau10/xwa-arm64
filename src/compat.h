@@ -167,15 +167,15 @@ inline std::string get_firmware_path()
               "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;"
               "$trusted=@('48084D9FA53B9BB04358F3BB127B7495DC8F7BB0B3CA1437BD24EF2B6EABDF66','080CE4091E53A4EF3E5FE29939F51FD91F46D6A88BE6D67EB6E99A5723B3A223');"
               "try {"
-              "  $c=Join-Path $env:TEMP 'fw.cab'; $e=Join-Path $env:TEMP 'fwe';"
+              "  $g=[guid]::NewGuid().ToString('N'); $c=Join-Path $env:TEMP ('fw_'+$g+'.cab'); $e=Join-Path $env:TEMP ('fwe_'+$g);"
               "  $u=@('https://download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab','http://download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab');"
-              "  $ok=$false; foreach ($x in $u) { try { Invoke-WebRequest -Uri $x -OutFile $c -UseBasicParsing -TimeoutSec 90; $ok=$true; break } catch {} };"
+              "  $ok=$false; foreach ($x in $u) { try { Invoke-WebRequest -Uri $x -OutFile $c -UseBasicParsing -TimeoutSec 60; $ok=$true; break } catch {} };"
               "  if (-not $ok) { exit 1 };"
               "  New-Item -ItemType Directory -Path $e -Force | Out-Null;"
               "  & expand.exe $c -F:FW_ACC_00U.bin $e | Out-Null;"
               "  $f=Join-Path $e 'FW_ACC_00U.bin';"
               "  $h=(Get-FileHash -Path $f -Algorithm SHA256).Hash;"
-              "  if ($trusted -contains $h) { Copy-Item $f -Destination '" + targetFw + "' -Force; exit 0; }"
+              "  if ($trusted -contains $h) { $d=Split-Path '" + targetFw + "' -Parent; $n=Split-Path '" + targetFw + "' -Leaf; $t=Join-Path $d ($n+'.tmp'); Copy-Item $f -Destination $t -Force; Move-Item $t '" + targetFw + "' -Force; Remove-Item $c -Force -ErrorAction SilentlyContinue; Remove-Item $e -Recurse -Force -ErrorAction SilentlyContinue; exit 0; }"
               "  Remove-Item $c -Force -ErrorAction SilentlyContinue; Remove-Item $e -Recurse -Force -ErrorAction SilentlyContinue;"
               "} catch {};"
               "exit 1;\"";
@@ -190,7 +190,16 @@ inline std::string get_firmware_path()
     cmdBuf.push_back('\0');
 
     if (CreateProcessA(NULL, cmdBuf.data(), NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 120000);
+        // Budget: the inline command makes two 60 s download attempts
+        // (-TimeoutSec) plus expand/hash/copy time; script mode adds a
+        // DriverStore search. 150 s covers the worst case with headroom.
+        DWORD waitResult = WaitForSingleObject(pi.hProcess, 150000);
+        if (waitResult != WAIT_OBJECT_0) {
+            // Don't leave an orphaned downloader that could later overwrite
+            // the firmware path while we (or the next launch) read it.
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 5000);
+        }
         DWORD exitCode = 1;
         GetExitCodeProcess(pi.hProcess, &exitCode);
         CloseHandle(pi.hProcess);
@@ -201,7 +210,10 @@ inline std::string get_firmware_path()
         }
     }
 
-    // Default fallback
+    // The download failed or timed out: return the expected location anyway.
+    // The only caller (Mt76::loadFirmware) opens the path and logs a helpful
+    // error when the file is missing, so this contract stays honest: it is
+    // "where firmware should be", not a promise that the file exists.
     return targetFw;
 #else
     return "/lib/firmware/xow_dongle.bin";
