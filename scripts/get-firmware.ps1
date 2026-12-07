@@ -34,6 +34,16 @@ function Test-Hash {
     return ($Trusted -contains $actual)
 }
 
+function Install-Firmware {
+    param([string]$Source)
+    # Stage to a sibling temp file, then rename: a same-volume Move-Item is
+    # an atomic rename, so concurrent readers never observe a half-written
+    # FW_ACC_00U.bin (e.g. if a stale download outlives its parent process).
+    $tmpPath = "$finalPath.tmp"
+    Copy-Item -Path $Source -Destination $tmpPath -Force
+    Move-Item -Path $tmpPath -Destination $finalPath -Force
+}
+
 if (-not (Test-Path $DestinationDir)) {
     New-Item -ItemType Directory -Path $DestinationDir -Force | Out-Null
 }
@@ -48,7 +58,7 @@ if (Test-Hash -File $finalPath -Trusted $ExpectedHashes) {
 # --- Source 2: local file next to this script / repo root ---
 $localFw = Join-Path (Split-Path $MyInvocation.MyCommand.Path) "FW_ACC_00U.bin"
 if (Test-Hash -File $localFw -Trusted $ExpectedHashes) {
-    Copy-Item -Path $localFw -Destination $finalPath -Force
+    Install-Firmware $localFw
     Write-Host "[+] Firmware copied from local source: $localFw" -ForegroundColor Green
     return $finalPath
 }
@@ -68,7 +78,7 @@ foreach ($r in $storeRoots) {
     if ($foundStore) { break }
 }
 if ($foundStore) {
-    Copy-Item -Path $foundStore.FullName -Destination $finalPath -Force
+    Install-Firmware $foundStore.FullName
     Write-Host "[+] Firmware extracted from DriverStore: $($foundStore.FullName)" -ForegroundColor Green
     return $finalPath
 }
@@ -92,7 +102,9 @@ try {
     foreach ($url in $DriverUrls) {
         Write-Host "[*] Downloading official driver package from Microsoft Windows Update CDN..." -ForegroundColor Cyan
         try {
-            Invoke-WebRequest -Uri $url -OutFile $TempCab -UseBasicParsing -TimeoutSec 90
+            # Two attempts x 60 s keeps the worst case inside the 150 s wait
+            # that the C++ caller (src/compat.h) applies to this script.
+            Invoke-WebRequest -Uri $url -OutFile $TempCab -UseBasicParsing -TimeoutSec 60
             $downloaded = $true
             break
         } catch {
@@ -108,7 +120,7 @@ try {
     $extractedFw = Join-Path $TempExtract "FW_ACC_00U.bin"
 
     if (Test-Hash -File $extractedFw -Trusted $ExpectedHashes) {
-        Copy-Item -Path $extractedFw -Destination $finalPath -Force
+        Install-Firmware $extractedFw
         Write-Host "[+] Integrity verified, firmware saved to: $finalPath" -ForegroundColor Green
         return $finalPath
     } else {
