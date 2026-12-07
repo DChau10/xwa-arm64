@@ -74,14 +74,33 @@ if ($foundStore) {
 }
 
 # --- Source 4: official Microsoft Windows Update CDN ---
-$DriverUrl = "http://download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab"
+# Prefer HTTPS; if TLS to the CDN fails (broken/proxied networks, stale
+# root stores), fall back to plain HTTP. Integrity is guaranteed by the
+# SHA256 allowlist check below regardless of which scheme succeeded.
+$DriverPath = "/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab"
+$DriverUrls = @(
+    "https://download.windowsupdate.com$DriverPath",
+    "http://download.windowsupdate.com$DriverPath"
+)
 $TempCab = Join-Path $env:TEMP "xbox_driver_$([System.Guid]::NewGuid().ToString('N')).cab"
 $TempExtract = Join-Path $env:TEMP "xbox_fw_$([System.Guid]::NewGuid().ToString('N'))"
 
 try {
-    Write-Host "[*] Downloading official driver package from Microsoft Windows Update CDN..." -ForegroundColor Cyan
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $DriverUrl -OutFile $TempCab -UseBasicParsing -TimeoutSec 90
+
+    $downloaded = $false
+    foreach ($url in $DriverUrls) {
+        Write-Host "[*] Downloading official driver package from Microsoft Windows Update CDN..." -ForegroundColor Cyan
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $TempCab -UseBasicParsing -TimeoutSec 90
+            $downloaded = $true
+            break
+        } catch {
+            Write-Host "    Download attempt failed: $($_.Exception.Message)" -ForegroundColor Yellow
+            if (Test-Path $TempCab) { Remove-Item $TempCab -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    if (-not $downloaded) { throw "All download attempts failed." }
 
     Write-Host "[*] Extracting FW_ACC_00U.bin using expand.exe..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Path $TempExtract -Force | Out-Null
