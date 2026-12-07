@@ -1617,11 +1617,19 @@ bool Mt76::loadFirmwarePart(
     Bytes::Iterator start,
     Bytes::Iterator end
 ) {
-    // Send firmware in chunks
-    for (Bytes::Iterator chunk = start; chunk < end; chunk += MT_FW_CHUNK_SIZE)
+    const size_t totalSize = static_cast<size_t>(end - start);
+
+    // Send firmware in chunks. The loop is driven by an integer offset:
+    // advancing the vector-backed iterator past the final (partial) chunk,
+    // or evaluating `offset + chunk - start` left-to-right as
+    // `(offset + chunk) - start`, seeks the iterator out of range, which is
+    // undefined behavior (and aborts under MSVC's iterator debugging in
+    // Debug builds).
+    for (size_t pos = 0; pos < totalSize; pos += MT_FW_CHUNK_SIZE)
     {
-        uint32_t address = static_cast<uint32_t>(offset + chunk - start);
-        uint32_t remaining = static_cast<uint32_t>(end - chunk);
+        const Bytes::Iterator chunk = start + static_cast<std::ptrdiff_t>(pos);
+        uint32_t address = offset + static_cast<uint32_t>(pos);
+        uint32_t remaining = static_cast<uint32_t>(totalSize - pos);
         uint16_t length = static_cast<uint16_t>(
             remaining > MT_FW_CHUNK_SIZE
                 ? MT_FW_CHUNK_SIZE
@@ -1641,7 +1649,7 @@ bool Mt76::loadFirmwarePart(
         out.pad(sizeof(uint32_t));
 
         controlWrite(MT_FCE_DMA_ADDR, address, MT_VEND_WRITE_CFG);
-        controlWrite(MT_FCE_DMA_LEN, length << 16, MT_VEND_WRITE_CFG);
+        controlWrite(MT_FCE_DMA_LEN, static_cast<uint32_t>(length) << 16, MT_VEND_WRITE_CFG);
 
         if (!usbDevice->bulkWrite(MT_EP_WRITE, out))
         {
@@ -1650,7 +1658,7 @@ bool Mt76::loadFirmwarePart(
             return false;
         }
 
-        uint32_t complete = (length << 16) | MT_DMA_COMPLETE;
+        uint32_t complete = (static_cast<uint32_t>(length) << 16) | MT_DMA_COMPLETE;
 
         bool successful = pollTimeout([this, complete] {
             return controlRead(MT_FCE_DMA_LEN, MT_VEND_READ_CFG) != complete;
