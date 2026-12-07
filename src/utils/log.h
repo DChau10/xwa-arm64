@@ -43,13 +43,16 @@ namespace Log
     inline void debug(std::string message, Args... args)
     {
         #ifdef DEBUG
-        std::string output = formatLog("DEBUG", message);
-        char buf[1024];
-        snprintf(buf, sizeof(buf), output.c_str(), args...);
+        // Format the message separately from the log prefix so that the
+        // prefix never ends up inside a format string.
+        char formatted[1024];
+        snprintf(formatted, sizeof(formatted), message.c_str(), args...);
+
+        std::string output = formatLog("DEBUG", formatted);
 #if defined(_WIN32)
-        OutputDebugStringA(buf);
+        OutputDebugStringA(output.c_str());
 #endif
-        std::fputs(buf, stdout);
+        std::fputs(output.c_str(), stdout);
         #endif
     }
 
@@ -65,13 +68,16 @@ namespace Log
     template<typename... Args>
     inline void info(std::string message, Args... args)
     {
-        std::string output = formatLog("INFO", message);
-        char buf[1024];
-        snprintf(buf, sizeof(buf), output.c_str(), args...);
+        // Format the message separately from the log prefix so that the
+        // prefix never ends up inside a format string.
+        char formatted[1024];
+        snprintf(formatted, sizeof(formatted), message.c_str(), args...);
+
+        std::string output = formatLog("INFO", formatted);
 #if defined(_WIN32)
-        OutputDebugStringA(buf);
+        OutputDebugStringA(output.c_str());
 #endif
-        std::fputs(buf, stdout);
+        std::fputs(output.c_str(), stdout);
     }
 
     inline void error(std::string message)
@@ -86,12 +92,15 @@ namespace Log
     template<typename... Args>
     inline void error(std::string message, Args... args)
     {
-        std::string output = formatLog("ERROR", message);
-        char buf[1024];
-        snprintf(buf, sizeof(buf), output.c_str(), args...);
+        // Format the message separately from the log prefix so that the
+        // prefix never ends up inside a format string.
+        char formatted[1024];
+        snprintf(formatted, sizeof(formatted), message.c_str(), args...);
+
+        std::string output = formatLog("ERROR", formatted);
 #if defined(_WIN32)
-        OutputDebugStringA(buf);
+        OutputDebugStringA(output.c_str());
 #endif
-        std::fputs(buf, stderr);
+        std::fputs(output.c_str(), stderr);
     }
 }
