@@ -84,7 +84,15 @@ FetchContent_Declare(
 )
 FetchContent_GetProperties(libusb)
 if(NOT libusb_POPULATED)
+    # libusb is compiled as a project-owned static library (see LIBUSB_SRC
+    # below), so we only need its sources: FetchContent_MakeAvailable would
+    # add_subdirectory() libusb and clash with our own libusb target.
+    # CMP0169 OLD keeps the source-only FetchContent_Populate call and
+    # silences its deprecation warning.
+    cmake_policy(PUSH)
+    cmake_policy(SET CMP0169 OLD)
     FetchContent_Populate(libusb)
+    cmake_policy(POP)
 endif()
 
 # Build libusb static library for Windows
@@ -103,7 +111,8 @@ set(LIBUSB_SRC
 )
 
 add_library(libusb STATIC ${LIBUSB_SRC})
-target_include_directories(libusb PUBLIC
+# SYSTEM: third-party headers must not raise warnings in our build
+target_include_directories(libusb SYSTEM PUBLIC
     ${libusb_SOURCE_DIR}/libusb
     ${libusb_SOURCE_DIR}/msvc
 )
@@ -111,6 +120,12 @@ target_compile_definitions(libusb PRIVATE
     DEFAULT_VISIBILITY=
     _CRT_SECURE_NO_WARNINGS
 )
+if(MSVC)
+    # libusb's windows_winusb.c compares an endpoint-direction enum against a
+    # request-type enum; C5287 fires on that upstream pattern. Silence it for
+    # this dependency so our build log stays warning-free.
+    target_compile_options(libusb PRIVATE /wd5287)
+endif()
 
 # Source files
 set(SOURCES
@@ -160,6 +175,12 @@ add_executable(xwa-arm64 ${SOURCES})
 target_include_directories(xwa-arm64 PRIVATE
     ${XWA_GENERATED_DIR}
     src
+)
+# Third-party headers are marked SYSTEM so MSVC treats them as external
+# includes. ViGEmClient's Client.h carries non-UTF-8 bytes in comments that
+# would otherwise trip C4828 under our /utf-8 flag; those belong upstream,
+# not in our build log.
+target_include_directories(xwa-arm64 SYSTEM PRIVATE
     ${vigemclient_SOURCE_DIR}/include
     ${libusb_SOURCE_DIR}/libusb
     ${imgui_SOURCE_DIR}
