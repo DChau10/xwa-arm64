@@ -26,14 +26,6 @@ jobs:
       - name: Build xwa-arm64
         run: cmake --build build --config Release
 
-      - name: Run unit tests
-        # xwa-tests lands at a deterministic path for both the Ninja and the
-        # Visual Studio generator (RUNTIME_OUTPUT_DIRECTORY_* overrides in
-        # CMakeLists.txt). A non-zero exit fails this job, which gates the
-        # release job (needs: build) — no release can publish a failing tree.
-        shell: bash
-        run: ./build/tests/xwa-tests.exe
-
       - name: Package
         shell: pwsh
         run: |
@@ -56,9 +48,34 @@ jobs:
             xwa-arm64-ARM64.zip.sha256
           retention-days: 30
 
+  test:
+    name: Test (x64 host)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (host x64)
+        # The build job above cross-compiles ARM64, and an ARM64 binary
+        # cannot execute on the x64 runner. This job builds and runs the
+        # same unit tests natively for the host — the suite covers
+        # target-independent logic (GIP protocol, settings, byte/buffer
+        # utilities).
+        run: cmake -B build-test -A x64 -DCMAKE_BUILD_TYPE=Release -DXWA_BUILD_TESTS=ON
+
+      - name: Build xwa-tests
+        run: cmake --build build-test --config Release --target xwa-tests
+
+      - name: Run unit tests
+        # Deterministic path via the RUNTIME_OUTPUT_DIRECTORY_* overrides in
+        # CMakeLists.txt. Bash propagates the exit code, so a failing suite
+        # fails this job — and the release job needs both build and test.
+        shell: bash
+        run: ./build-test/tests/xwa-tests.exe
+
   release:
     name: Publish Release
-    needs: build
+    needs: [build, test]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
