@@ -35,13 +35,14 @@ function Test-Hash {
 }
 
 function Install-Firmware {
-    param([string]$Source)
-    # Stage to a sibling temp file, then rename: a same-volume Move-Item is
-    # an atomic rename, so concurrent readers never observe a half-written
-    # FW_ACC_00U.bin (e.g. if a stale download outlives its parent process).
-    $tmpPath = "$finalPath.tmp"
+    param([string]$Source, [string]$Destination)
+    # Stage to a sibling temp file with a per-install unique name, then rename.
+    # A same-volume Move-Item never exposes a half-written destination: a reader
+    # sees the old file, a brief gap while -Force replaces an existing
+    # destination, or the complete new file - never a torn write.
+    $tmpPath = "$Destination.$([System.Guid]::NewGuid().ToString('N')).tmp"
     Copy-Item -Path $Source -Destination $tmpPath -Force
-    Move-Item -Path $tmpPath -Destination $finalPath -Force
+    Move-Item -Path $tmpPath -Destination $Destination -Force
 }
 
 if (-not (Test-Path $DestinationDir)) {
@@ -58,7 +59,7 @@ if (Test-Hash -File $finalPath -Trusted $ExpectedHashes) {
 # --- Source 2: local file next to this script / repo root ---
 $localFw = Join-Path (Split-Path $MyInvocation.MyCommand.Path) "FW_ACC_00U.bin"
 if (Test-Hash -File $localFw -Trusted $ExpectedHashes) {
-    Install-Firmware $localFw
+    Install-Firmware $localFw $finalPath
     Write-Host "[+] Firmware copied from local source: $localFw" -ForegroundColor Green
     return $finalPath
 }
@@ -78,7 +79,7 @@ foreach ($r in $storeRoots) {
     if ($foundStore) { break }
 }
 if ($foundStore) {
-    Install-Firmware $foundStore.FullName
+    Install-Firmware $foundStore.FullName $finalPath
     Write-Host "[+] Firmware extracted from DriverStore: $($foundStore.FullName)" -ForegroundColor Green
     return $finalPath
 }
@@ -102,8 +103,10 @@ try {
     foreach ($url in $DriverUrls) {
         Write-Host "[*] Downloading official driver package from Microsoft Windows Update CDN..." -ForegroundColor Cyan
         try {
-            # Two attempts x 60 s keeps the worst case inside the 150 s wait
-            # that the C++ caller (src/compat.h) applies to this script.
+            # Two attempts x 60 s per request (-TimeoutSec bounds the request up
+            # to response headers, not body reads). The C++ caller (src/compat.h)
+            # applies a best-effort 150 s wait and terminates this script if it
+            # overruns.
             Invoke-WebRequest -Uri $url -OutFile $TempCab -UseBasicParsing -TimeoutSec 60
             $downloaded = $true
             break
@@ -120,7 +123,7 @@ try {
     $extractedFw = Join-Path $TempExtract "FW_ACC_00U.bin"
 
     if (Test-Hash -File $extractedFw -Trusted $ExpectedHashes) {
-        Install-Firmware $extractedFw
+        Install-Firmware $extractedFw $finalPath
         Write-Host "[+] Integrity verified, firmware saved to: $finalPath" -ForegroundColor Green
         return $finalPath
     } else {
