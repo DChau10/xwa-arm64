@@ -26,6 +26,14 @@ jobs:
       - name: Build xwa-arm64
         run: cmake --build build --config Release
 
+      - name: Run unit tests
+        # xwa-tests lands at a deterministic path for both the Ninja and the
+        # Visual Studio generator (RUNTIME_OUTPUT_DIRECTORY_* overrides in
+        # CMakeLists.txt). A non-zero exit fails this job, which gates the
+        # release job (needs: build) — no release can publish a failing tree.
+        shell: bash
+        run: ./build/tests/xwa-tests.exe
+
       - name: Package
         shell: pwsh
         run: |
